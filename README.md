@@ -4,12 +4,12 @@ This is a heavily customized version of [Audioloader](https://github.com/krisek/
 
 > 🤖 Codex (GPT-6.1 Sol Medium) was used for all modifications of these customizations.
 
-## Requirements
+## Goals
 
 - Headless audio player controlled via web UI.
 - Folder-based, album-oriented bit-perfect offline local audio playback. Works best when folders are arranged in an Artist → Album → Tracks scheme.
 - Playback from internet radio.
-- Lossless spotify connect target.
+- Lossless Spotify connect target.
 - Fixed 100% volume (designed for DAC/amplifier usage with external physical volume control).
 - Lightweight, targeted for minimal Debian installation.
 
@@ -21,11 +21,10 @@ This is a heavily customized version of [Audioloader](https://github.com/krisek/
 - Larger cards on mobile (scale down to 2 column layout).
 - Larger click target for folder content drilldown.
 - Seekable progress bar in local/Spotify playback.
-- Folder/Spotify/Radio cover art/logo displayed in now playing bar with Spotify icon overlaying the cover when played through Spotify connect.
+- Folder/Spotify/radio cover art/logo displayed in now playing bar with Spotify icon overlaying the cover when playing through Spotify connect.
 - Now playing bar keeps displaying the last played track even after playback stopped and has a fixed height so it won't change its dimensions regardless of content.
 - Root folder is called `Music` instead of `.` to make it easier to click/tap on.
 - Customizable app name on web UI.
-- Folder name expansion (`~` works in environment variable-supplied paths).
 - Mobile view hides the stop button instead of the previous track button.
 - Previous track button goes to the start of the current track if position is within 5 seconds, otherwise it goes back to the previous track in the queue.
 - Radio display name preserved throughout the queue and the now playing bar.
@@ -34,25 +33,26 @@ This is a heavily customized version of [Audioloader](https://github.com/krisek/
 ### Revamped queue handling
 
 - Playing a folder will replace the queue with the tracks in the folder. Folders can still be added to the queue  with a dedicated action button.
-- Playing a track from a folder will update the queue to include the entire folder and start playback from the selected track.
-- Tracks played remain in the queue (previous/next track buttons work as expected).
-- Stop does not clear the queue. Play resumes from the start of the last played track.
+- Playing a track from a folder will replace the queue with tracks from the entire folder and start playback from the selected track.
+- Tracks played/skipped remain in the queue (previous/next track buttons work as expected).
+- Stop does not clear the queue. Play resumes from the start of the last played track for both local and Spotify playback.
 - Playing a radio channel clears the queue and starts the radio right away. Only play/stop control is available in radio mode.
 
-### Spotify Soloist integration
+### Spotify connect integration
 
+- Spotify Soloist client download and auto-update from Spotify website.
 - Auto-recovery (restart) on login failure when started up without active internet connection.
-- Soloist client auto-update.
-- Volume normalization and volume control disabled.
+- Volume normalization and option for fixed 100% volume.
 
 ### Fixes, changes, removals
 
-- Properly escape search for radio (fix spaces and other special characters).
-- Power off / reboot from web UI in user selection dialog.
-- Bandcamp/YouTube integration, Gnome shell extension, Android app removed from the source tree as they are not used and tested/maintained with these changes.
-- All web UI frontend files packaged inside the server executable and served from memory.
-- Replaced cover image filename Redis cache integration with a simple in memory cache within the server itself.
-- Removed leftover/dead code and unused dependencies.
+- Added: Power off / reboot option in web UI's user selection popup.
+- Added: Folder name expansion (`~` works in environment variable-supplied paths).
+- Changed: All web UI frontend files packaged into the server executable and served from memory.
+- Fixed: Properly escape search for radio (fix spaces and other special characters).
+- Removed: Bandcamp/YouTube integration, Gnome shell extension, Android app. They are not used and tested/maintained in this fork.
+- Removed: Redis cache integration for cover image filenames. A simple in memory cache within the server itself has been implemented instead.
+- Removed: Leftover/dead code and unused dependencies.
 
 # Audioloader
 
@@ -66,22 +66,20 @@ The Go application is very thin, it does almost nothing but proxying requests to
 
 The application features multiple ways of selecting music from MPD and other sources (these are the six views of the web UI, see [Use](#use)):
 
-1. selecting folders from a browser
-2. creating a random set of folders to choose music from (useful for large music libraries)
-3. marking folders as favorite
-4. selecting folders from the history
-5. managing the play queue
-6. select radio station from the [radio-browser.info](http://radio-browser.info) community radio database
+1. Selecting folders/tracks from a browser
+2. Creating a random set of folders to choose music from (useful for large music libraries)
+3. Marking folders as favorite
+4. Selecting folders from the history
+5. Managing the play queue
+6. Select radio station from the [radio-browser.info](http://radio-browser.info) community radio database
 
 You can also search in the MPD database from the search bar of the folders view.
 
-Running the Go application and serving the frontend on the same machine as MPD is the most straightforward option, though the setup isn't tied to a single host—you can just as easily run audioloader on a separate system. Any output method MPD supports will work. A common setup is installing everything on a Raspberry Pi or home server and configuring MPD with an HTTP stream output, letting you listen from any device.
-
-If your MPD server has multiple outputs configured, you can toggle them directly from the app.
+Running audioloader on the same machine as MPD is the simplest setup, particularly for folder artwork and Spotify connect integration. Audioloader can also control a remote MPD server, provided it is reachable over the network. Cover artwork requires access to the music library. Audio plays through MPD’s configured outputs; audioloader provides playback controls but does not stream audio to the browser.
 
 If you're using a Snapcast server (a great option for multi-room audio with MPD), the application will automatically query its clients so you can mute or unmute them right from the interface.
 
-> ⚠️ I use audioloader as a standalone local player, the streaming/multiroom solution above has not been tested or verified in this fork. It may be broken or not well integrated with the changes.
+> ⚠️ This fork was designed to be a standalone local player, the multiroom solution above has not been tested or verified. It may be broken or not well integrated with the changes. It will definitely not work with Spotify connect.
 
 # Installation
 
@@ -163,7 +161,7 @@ Binary packages are not provided, you need to compile and deploy manually. Use a
     |`AL_LOG_LEVEL`|`info`|Audioloader log level. Possible values (in decreasing verbosity) are `debug`, `info`, `warn` and `error`.|
     |`AL_SNAPCAST_HOST`||URL of the snapcast server to get the list of clients.|
     |`AL_APP_NAME`|`audioloader`|App name displayed in the top left corner of the web UI. Use it to display something meaningful such as `Living room`.|
-    |`AL_SOLOIST_URL`||Soloist websocket API address. Set by `./scripts/deploy-soloist.sh`.|
+    |`AL_SOLOIST_URL`||Spotify Soloist websocket API address. Set by `./scripts/deploy-soloist.sh`.|
     |`AL_SOLOIST_YIELD_PATH`||Path of the yield file for ALSA audio. Set by `./scripts/deploy-soloist.sh`.|
 
     For simple use, set `AL_LIBRARY_PATH` if your library is outside `~/Music`. The server creates the client database directory automatically.
@@ -176,12 +174,12 @@ Binary packages are not provided, you need to compile and deploy manually. Use a
     |----|-------|-----------|
     |`SOLOIST_DEVICE_NAME`|<hostname>|The device will appear with this name in Spotify's devices menu. Set it to something meaningful such as `Living room`.|
     |`SOLOIST_API_KEY`||Your [Spotify Soloist API key](https://developer.spotify.com/dashboard/soloist).|
-    |`SOLOIST_CACHE_MB`|`1024`|Maximum amount of cached data used by Soloist in MiB.|
+    |`SOLOIST_CACHE_MB`|`1024`|Maximum amount of cached data in MiB.|
     |`SOLOIST_FIXED_VOLUME`|`false`|Set to `true` to lock Spotify volume to 100%.|
     |`SOLOIST_INITIAL_VOLUME`|`50`|Initial volume of Spotify audio. Valid values are 0-100.|
     |`SOLOIST_ALSA_DEVICE`||ALSA device used for Spotify output. Set by `./scripts/deploy-soloist.sh`.|
 
-    You need at least provide your API key in `SOLOIST_API_KEY`. Once you have set it, run `./scripts/deploy-soloist.sh` again to enable Soloist services.
+    You need at least provide your API key in `SOLOIST_API_KEY`. Once you have set it, run `./scripts/deploy-soloist.sh` again to enable Spotify Soloist services.
 
 9. Run audioloader
 
@@ -200,7 +198,7 @@ The deployment scripts install the following systemd units as user units:
 
 ## Updating a target
 
-After making changes, run `./scripts/deploy.sh` or `./scripts/deploy-soloist.sh` (if the change affected Soloist integration) again.
+After making changes, run `./scripts/deploy.sh` or `./scripts/deploy-soloist.sh` (if the change affected Spotify connect integration) again.
 
 Each deployment stages the new build, stops the service, and replaces the `current/` application directory. Only the current build is kept; settings and client data remain outside it. A failed startup returns an error and shows service logs. There is no retained release to roll back to.
 
@@ -212,15 +210,15 @@ After updating audioloader environment variables, restart it:
 systemctl --user restart audioloader
 ```
 
-Same for soloist environment variables: 
+Same for Spotify Soloist environment variables: 
 
 ```bash
 systemctl --user restart soloist.service
 ```
 
-## Spotify Connect (optional)
+## Spotify connect (optional)
 
-See [SOLOIST.md](SOLOIST.md) for a Soloist Connect endpoint using a private Pulse-to-ALSA shim without a PulseAudio or PipeWire server. Audioloader switches between MPD and Spotify, displays Spotify track information, and forwards transport and volume controls to the selected source. A personal Soloist API key is required to activate it.
+See [SOLOIST.md](SOLOIST.md) for a Spotify connect endpoint using a private Pulse-to-ALSA shim without a PulseAudio or PipeWire server. Audioloader switches between MPD and Spotify, displays Spotify track information, and forwards transport and volume controls to the active source. A personal Spotify Soloist API key is required to activate it.
 
 ## You've been warned
 
@@ -228,27 +226,27 @@ No responsibility on my side for any damage. The application is intended to be u
 
 # Use
 
-Open `http://<hostname>:3400` after starting the audioloader. Replace the port number with the one configured by `AL_LISTENING_PORT` (or omit it of you set it 80).
+Open `http://<hostname>:3400` after starting audioloader. Replace the port number with the one configured by `AL_LISTENING_PORT` (or omit it of you set it 80).
 
-On a wide screen there is a sidebar with the six views, on a phone they are in a bottom bar. The player bar shows the currently playing song with the media controls, a volume control (only for Spotify if fixed volume is not enabled) and, if you have them, your Snapcast clients.
+On a wide screen there is a sidebar with the six views, on a phone they are in a bottom bar. The player bar shows the currently playing song with the media controls, a volume control (if volume is not fixed) and, if you have them, your Snapcast clients.
 
 ## The six views
 
-- **Folders**: the directory browser, it speaks for itself. Folders with few sub-directories are shown with cover art, large ones as a list.
+- **Folders**: The directory browser, it speaks for itself. Folders are shown with cover art in either a card or list view, tracks as a list.
 - **Random**: 12 random albums from your MPD database, important if you have a large library and you just want to listen to something. The set is persistent, but only one exists at the same time for a client; the refresh button generates a new one and the old one is lost.
-- **Favorites**: the folders you marked as favorite, as many as you want.
-- **History**: the last 50 loaded folders (this is the default view).
-- **Queue**: what is waiting to be played. You can append tracks or folders using their `+` actions, and remove entries. Playing a folder or radio station replaces the queue. Completed and skipped tracks remain in the queue.
-- **Radio**: search and load radio stations from the [radio-browser.info](http://radio-browser.info) community radio database. Clicking a station starts it immediately and replaces the queue, without a confirmation popup. The queue uses the selected station name; the now-playing bar shows that name first, the current song second when broadcast metadata is available, and the stream URL in the smaller third-row style. It uses the same station logo as the radio card. Recently played stations appear in the history.
+- **Favorites**: The folders you marked as favorite, as many as you want.
+- **History**: The last 50 loaded folders.
+- **Queue**: List of tracks selected for playback. You can remove entries with the `X` action and append tracks or folders using their `+` actions in the **Folders** view. Playing a folder, a track or radio station replaces the queue. Completed and skipped tracks remain in the queue, only the position advances.
+- **Radio**: search and load radio stations from the [radio-browser.info](http://radio-browser.info) community radio database. Clicking a station starts it immediately and replaces the queue without a confirmation popup. Recently played stations appear in the history.
 
 ## Settings
 
-The user button opens the settings dialog. Everything here is stored on the device, except the user's favorites, history and random set, which are stored on the server.
+The user button opens the settings dialog.
 
 - **User**: your id (the `client_id`). It identifies your history / random album selection and favorites on the server, so that you can use the application from several devices — and have separate lists for everybody in the family. You can pick an existing user or create a new one.
 - **MPD server** (`host:port`): which MPD server this device talks to, default `localhost:6600`. (Tip: if you have a family, you can set up separate MPD server for everybody — it's not complicated.) Changing it reloads the views.
 - **Theme**: system, light or dark.
-- **Power**: Off or Reboot for the computer running Audioloader. These request `systemctl poweroff` or `reboot` through non-interactive sudo. The service user needs permission for those commands.
+- **Power**: Off or Reboot for the computer running Audioloader.
 
 # Local development
 

@@ -9,8 +9,8 @@
 
 ## Debian host environment
 
-App's install path: /home/<username>/.local/share/audioloader
-Music library: /home/<username>/Music
+- App's install path: /home/{username}/.local/share/audioloader
+- Default music library: /home/{username}/Music
 
 Deployment username and host: `DEPLOY_USER` and `DEPLOY_HOST` in the git-ignored `deploy.local.env`.
 Complete ALSA device string, including its prefix: `DEPLOY_ALSA_CARD` in the same file, used unchanged for Soloist deployment.
