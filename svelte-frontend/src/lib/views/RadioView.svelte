@@ -34,7 +34,7 @@
     controller?.abort()
   })
 
-  // Legacy search rules: min 3 chars, 300 ms debounce, latest request wins.
+  // Search requires 3 characters, debounces 300 ms, and keeps only the latest request.
   function oninput() {
     clearTimeout(debounce)
     controller?.abort()

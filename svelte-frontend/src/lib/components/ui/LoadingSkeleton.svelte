@@ -11,7 +11,7 @@
   <span class="sr-only">{label}…</span>
   <div
     class={isGrid
-      ? 'grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8'
+      ? 'grid grid-cols-2 gap-3 min-[450px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8'
       : 'flex flex-col gap-2'}
     aria-hidden="true"
   >

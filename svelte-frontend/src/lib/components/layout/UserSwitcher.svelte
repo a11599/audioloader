@@ -3,6 +3,8 @@
   import { favourites } from '../../stores/content.js'
   import { theme } from '../../stores/theme.js'
   import { focusTrap } from '../../actions/focusTrap.js'
+  import { requestPower } from '../../power.js'
+  import { serverConnected } from '../../stores/mpd.js'
 
   // Server only accepts these characters in a client_id (readData/writeData regex).
   const VALID = /^[A-Za-z0-9_.-]+$/
@@ -12,6 +14,14 @@
   let draft = $state('')
   let known = $state(readKnown())
   let mpdDraft = $state('')
+  let powerPending = $state('')
+  let powerAccepted = $state('')
+  let powerError = $state('')
+  const powerLabels = { off: 'Power off', reboot: 'Reboot' }
+
+  $effect(() => {
+    if (open && !$serverConnected) open = false
+  })
   let mpdError = $derived(mpdDraft && !isValidMpdServer(mpdDraft) ? 'Use host:port, e.g. localhost:6600.' : '')
 
   let error = $derived(draft && !VALID.test(draft) ? 'Use letters, digits, "_", "-" or "." only.' : '')
@@ -33,6 +43,8 @@
 
   function show() {
     draft = ''
+    powerAccepted = ''
+    powerError = ''
     mpdDraft = $config.mpd_server
     open = true
     remember($config.client_id)
@@ -50,6 +62,20 @@
 
   function onKey(e) {
     if (open && e.key === 'Escape') open = false
+  }
+
+  async function power(action) {
+    if (powerPending || powerAccepted) return
+    powerPending = action
+    powerError = ''
+    try {
+      await requestPower(action)
+      powerAccepted = action
+    } catch (error) {
+      powerError = error.message || String(error)
+    } finally {
+      powerPending = ''
+    }
   }
 </script>
 
@@ -73,10 +99,10 @@
     class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
     onclick={(e) => e.target === e.currentTarget && (open = false)}
   >
-    <div class="w-full max-w-sm rounded-2xl border border-surface-600 bg-surface-800 p-5 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="us-title" use:focusTrap>
+    <div class="max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-2xl border border-surface-600 bg-surface-800 p-5 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="us-title" use:focusTrap>
       <h2 id="us-title" class="mb-1 text-lg font-semibold text-ink">Who is listening?</h2>
       <p class="mb-4 text-xs text-ink-faint">
-        Each user has their own random picks, favourites and history (including radio and Bandcamp).
+        Each user has their own random picks, favourites and history (including radio).
       </p>
 
       <ul class="mb-4 flex flex-col gap-1">
@@ -170,6 +196,27 @@
           {/each}
         </div>
       </fieldset>
+
+      <fieldset class="mb-4" disabled={!!powerPending || !!powerAccepted}>
+        <legend class="mb-1 text-xs text-ink-faint">Power</legend>
+        <div class="flex gap-1 rounded-lg bg-surface-900 p-1">
+          {#each [['off', 'Off'], ['reboot', 'Reboot']] as [action, label] (action)}
+            <button
+              type="button"
+              class="min-h-touch flex-1 rounded-md text-sm font-medium disabled:opacity-50 {powerPending === action || powerAccepted === action ? 'bg-accent-500 text-surface-950' : 'text-ink-muted hover:text-ink'}"
+              onclick={() => power(action)}
+            >
+              {label}
+            </button>
+          {/each}
+        </div>
+      </fieldset>
+      {#if powerPending || powerAccepted}
+        <p class="text-xs text-ink-muted" role="status">
+          {powerPending ? `${powerLabels[powerPending]} requested…` : `${powerLabels[powerAccepted]} requested.`}
+        </p>
+      {/if}
+      {#if powerError}<p class="text-xs text-danger" role="alert">{powerError}</p>{/if}
 
       <button
         type="button"

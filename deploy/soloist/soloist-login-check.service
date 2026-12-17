@@ -1,0 +1,9 @@
+[Unit]
+Description=Recover a failed Soloist session login
+After=soloist.service
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/share/audioloader/soloist/current/check-soloist-login.sh
+UMask=0077
+TimeoutStartSec=20

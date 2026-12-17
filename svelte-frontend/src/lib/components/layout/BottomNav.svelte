@@ -1,12 +1,12 @@
 <script>
-  import { views, currentView, setView } from '../../stores/nav.js'
+  import { navigationViews, currentView, setView } from '../../stores/nav.js'
 </script>
 
 <nav
   aria-label="Main"
   class="flex shrink-0 border-t border-surface-700 bg-surface-900 md:hidden"
 >
-  {#each views as view (view.id)}
+  {#each $navigationViews as view (view.id)}
     {@const active = $currentView === view.id}
     <button
       type="button"

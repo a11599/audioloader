@@ -1,5 +1,6 @@
 <script>
-  import { views, currentView, setView } from '../../stores/nav.js'
+  import { config } from '../../stores/config.js'
+  import { navigationViews, currentView, setView } from '../../stores/nav.js'
   import UserSwitcher from './UserSwitcher.svelte'
 </script>
 
@@ -7,9 +8,9 @@
   aria-label="Main"
   class="hidden w-56 shrink-0 flex-col gap-1 border-r border-surface-700 bg-surface-900 p-3 md:flex"
 >
-  <h1 class="px-3 pb-4 pt-2 text-lg font-semibold text-accent-400">audioloader</h1>
+  <h1 class="truncate px-3 pb-4 pt-2 text-lg font-semibold text-accent-400" title={$config.appName}>{$config.appName}</h1>
 
-  {#each views as view (view.id)}
+  {#each $navigationViews as view (view.id)}
     {@const active = $currentView === view.id}
     <button
       type="button"

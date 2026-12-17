@@ -40,7 +40,7 @@
 
 <svelte:window onkeydown={onKey} onclick={onDocClick} />
 
-{#if volume !== null}
+{#if volume !== null && !$mpd.volume_fixed}
   <div class="shrink-0 sm:relative" bind:this={root}>
     <button
       type="button"
@@ -68,7 +68,7 @@
             step="1"
             value={shown}
             class="h-touch min-h-touch w-full accent-accent-400"
-            aria-label="MPD volume"
+            aria-label={$mpd.source === 'spotify' ? 'Spotify volume' : 'MPD volume'}
             oninput={onInput}
             onchange={onChange}
           />

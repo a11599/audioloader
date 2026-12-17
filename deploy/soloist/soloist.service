@@ -1,0 +1,20 @@
+[Unit]
+Description=Spotify Soloist Connect (ALSA shim)
+After=network.target audioloader.service
+Wants=audioloader.service
+Wants=soloist-login-check.timer
+OnFailure=soloist-update.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/share/audioloader/soloist
+EnvironmentFile=%h/.local/share/audioloader/soloist/soloist.env
+ExecStart=%h/.local/share/audioloader/soloist/current/run-soloist.sh
+UMask=0077
+Restart=on-failure
+RestartSec=5
+RestartPreventExitStatus=10 78
+TimeoutStopSec=10
+
+[Install]
+WantedBy=default.target

@@ -2,15 +2,14 @@
 
 Svelte 5 + Vite + Tailwind 3 single-page web UI for **audioloader**, the thin Go
 proxy in front of an [MPD](https://www.musicpd.org) server (see `../README.md`).
-It replaces the legacy Angular client in `../angular`. The UI contains **no MPD
-logic**: it only talks to the audioloader Go backend over plain HTTP/JSON.
+The UI talks to the audioloader Go backend over HTTP/JSON; MPD commands are
+handled by the server.
 
 - Plain JavaScript (no TypeScript), `jsconfig.json` has `checkJs` enabled.
 - No router, no SvelteKit, no UI framework; navigation is a Svelte store.
 - All runtime state lives in Svelte stores (`src/lib/stores`).
 - Backend contract: **`../MPD_API_MAPPING.md`** (endpoint list, payload shapes,
-  known quirks). Read it before changing any fetch code. Planning history is in
-  `../AI_PLANNING.md`.
+  playback behaviour). Read it before changing any fetch code.
 
 ## Quick start
 
@@ -19,39 +18,52 @@ npm ci
 npm run dev        # Vite dev server on http://localhost:5173, base '/'
 npm run build      # production bundle into ./dist (base '/static/')
 npm run preview
-./build.sh [dir]   # build + rsync into ../static (default) for the Go server
+./build.sh         # build + copy into ../server/static for Go embedding
 ```
 
 For `npm run dev` you need a running audioloader backend. `public/app-config.json`
 points at `http://localhost:3400` (see "Configuration"). The backend must allow
 cross-origin requests from the dev server, or use a Vite proxy / same-origin setup.
-(Verify CORS handling in `../server.go` if dev requests fail.)
+(Verify CORS handling in `../server/server.go` if dev requests fail.)
 
 ## Deployment model
 
-- The Go server serves the built UI from its `static/` folder at **`/static/`**,
-  hence `base: '/static/'` in production builds (override: `BASE_URL=/x/ npm run build`).
-- `build.sh` runs `npm run build` then `rsync --delete dist/ → ../static/`, but keeps:
-  - `app-config.json` – per-installation; created once with `{"servicesBasePath": ""}`
-    (same-origin API) if missing;
-  - `assets/` – `server.go` uses `assets/vinyl.webp` as cover fallback. That is why
-    Vite's `build.assetsDir` is `app`, not `assets`.
-- `dist/` and `node_modules/` are git-ignored. Note `../static-2026*` are dated snapshots, ignore them.
+- The Go server embeds `server/static/` and serves it from memory at **`/static/`**.
+  Production builds use `base: '/static/'`. No web files are read from disk at runtime.
+  The server generates `app-config.json` from its environment.
+- `build.sh` builds the frontend, replaces `server/static/` with the bundle, and writes
+  a same-origin `app-config.json`. Rebuild the Go binary to apply frontend changes.
+- `public/assets/vinyl.webp` is the source for the embedded cover fallback.
+  Actual music folder artwork is still read from the configured music library.
+- `dist/` and `node_modules/` are git-ignored.
 
 ## Configuration
+
+Navigation uses hash URLs such as `/static/#/folders?dir=Artist%2FAlbum`.
+View changes, folder cards, and breadcrumbs add browser history entries; Back
+and Forward restore the view, folder, and library search. Search typing updates
+the current entry so it does not fill the history with individual keystrokes.
+New navigation and browser Forward start at the top of the content area. Back
+restores the position saved when leaving that history entry, after its content
+finishes loading. User interaction cancels a pending scroll restoration.
+Reloading or opening a navigation URL restores that location. URLs without a
+route retain the saved starting view and folder. No server rewrite is required.
 
 Two layers, both in `src/lib/stores/config.js`:
 
 1. **`app-config.json`** (fetched at boot from `BASE_URL`, `no-store`):
-   `servicesBasePath` – backend base URL, `""` = same origin. App boot retries
+   `servicesBasePath` – backend base URL, `""` = same origin;
+   `appName` – display name, default `audioloader`. In production, the server
+   supplies the name from `AL_APP_NAME` at runtime; a host-side `app-config.json`
+   does not override it. App boot retries
    with 1,2,4,8 s backoff until it loads; views mount only once `config.loaded`.
-2. **localStorage** runtime settings: `mpd_port` (default `6600`), `client_id`
+2. **localStorage** runtime settings: `mpd_server` (default `localhost:6600`), `client_id`
    (default `guest`; the "user" owning favourites/history/random set), `list_from`,
-   `last_directory`, `stream`, `stream_updated`, `log`, plus UI prefs
+   `last_directory`, `log`, plus UI prefs
    (theme, grid/list view mode, known users list).
 
 `apiUrl(endpoint, params, {withClient, withPort})` builds every backend URL
-(always adds `mpd_port`; `client_id` when `withClient`; all values URL-encoded).
+(adds `mpd_server` unless `withPort` is false; `client_id` when `withClient`; all values URL-encoded).
 **Always use it; never hand-build URLs.**
 
 ## Source layout
@@ -67,15 +79,15 @@ src/
       mpd.js              playback state: snapshot (/currentsong) + long poll
                           (/poll_currentsong), 1 s local elapsed ticker, backoff,
                           transport commands, output + snapcast toggles
-      content.js          folders/search/favourites/history/random/radio/bandcamp/queue API calls
+      content.js          folders/search/favourites/history/random/radio/queue API calls
       nav.js              `views` list + `currentView` store (default: history)
       ui.js, theme.js     grid/list preference; system/light/dark theme (data-theme on <html>)
     views/                one component per area: Folders, Random, Favorites, History,
-                          Queue, Radio, Bandcamp
+                          Queue, Radio
     components/layout/    Sidebar (desktop), BottomNav (mobile), PlayerBar, UserSwitcher,
                           SnapcastMenu, ConnectionBanner
     components/ui/        MediaItem/MediaCollection (albums), StreamItem/StreamCollection
-                          (radio/bandcamp), PlayVerification (confirm popup),
+                          (radio), PlayVerification (confirm popup),
                           FavouriteButton, AddToQueueButton, ViewToggle, EmptyState, LoadingSkeleton
     actions/focusTrap.js  a11y action for modals
 public/                   favicon, vinyl icons, dev app-config.json
@@ -89,12 +101,12 @@ public/                   favicon, vinyl icons, dev app-config.json
   `ConnectionBanner` and trigger backoff + quick snapshot probes.
   MPD returns numbers as strings; `mpd.js::normalise` converts them.
 - **Play button semantics:** the player bar sends `currentsong.next_state` (`play`/`pause`) as the command.
-- **Play album** (`/addplay`) *clears the queue and plays* (consume mode), after a confirm popup.
+- **Play album** (`/addplay`) *clears the queue and plays*, after a confirm popup.
+  Consume mode is disabled, so completed and skipped tracks remain in the queue.
   It also records history. Queue view can add single files, play/remove/clear entries.
 - **Multi-user** is just `client_id`; `{#key $config.client_id}` in `App.svelte` remounts views on switch.
-- Playback output devices: MPD outputs, Snapcast clients (mute toggles) and
-  UPnP/Kodi renderers (`/upnp`, `/kodi`) are all exposed through the playback payload.
-- Bandcamp view needs `bandcamp_enabled` on the server and `yt-dlp` there.
+- The playback payload includes MPD outputs and optional Snapcast clients.
+  The player dialog exposes Snapcast mute controls.
 - Styling: Tailwind with semantic colour tokens (`surface-*`, `ink`, `accent-*`, `danger`, `warn`)
   backed by CSS variables so themes work. Use these, not raw colours. Mobile first;
   `md:` switches from BottomNav to Sidebar.
@@ -104,4 +116,5 @@ public/                   favicon, vinyl icons, dev app-config.json
 - Svelte 5 (`mount`, runes allowed) with classic `svelte/store` stores for shared state.
 - Keep API knowledge in the stores, views stay presentational.
 - Update `../MPD_API_MAPPING.md` if you change/consume an endpoint differently.
-- No test suite or linter at present (`npm run build` is the only check).
+- `npm test` checks navigation with Node's built-in test runner; `npm run build`
+  validates the production Svelte bundle. No linter is configured.

@@ -2,15 +2,16 @@
   import { config, apiUrl } from '../../stores/config.js'
   import { viewPreference, baseName } from '../../stores/ui.js'
   import FavouriteButton from './FavouriteButton.svelte'
+  import AddToQueueButton from './AddToQueueButton.svelte'
 
   /**
    * name: full folder path (identity key, also used for /cover)
    * favourite: bookmark state; ontogglefav(name) adds/removes the favourite
    * onplay(name): parent opens PlayVerification, then does the MPD call
-   * onopen(name): title click -> open the folder
-   * oncover(name): cover click (legacy rule: short = confirm play, long = open); defaults to onopen
+   * onopen(name): details click -> open the folder
+   * oncover(name): cover click (short = confirm play, long = open); defaults to onopen
    */
-  let { name, favourite = false, onplay, onopen, oncover, ontogglefav, forceGrid = false } = $props()
+  let { name, favourite = false, onplay, onopen, oncover, ontogglefav, forceGrid = false, canOpen = true } = $props()
 
   let title = $derived(baseName(name))
   let parent = $derived(name.includes('/') ? name.slice(0, name.lastIndexOf('/')) : '')
@@ -58,24 +59,30 @@
 
 {#if isGrid}
   <!-- Grid: vertical card -->
-  <article class="group flex flex-col overflow-hidden rounded-xl bg-surface-800 transition-colors hover:bg-surface-700">
+  <article class="group flex flex-col overflow-hidden rounded-xl bg-surface-800 transition-colors {canOpen ? 'hover:bg-surface-700' : ''}">
     <div class="relative">
       <button type="button" class="block w-full" aria-label="Open {title}" title={tip} onclick={() => (oncover ?? onopen)?.(name)}>
         {@render art('aspect-square w-full')}
       </button>
-      <div class="absolute bottom-1.5 right-1.5 flex items-center gap-1.5">
+      <div class="absolute bottom-1.5 right-1.5 flex items-center gap-1">
         {@render bookmark('bg-black/60 hover:bg-black/80')}
+        <AddToQueueButton directory={name} compact class="bg-black/60 hover:bg-black/80" />
         {@render playButton('')}
       </div>
     </div>
-    <div class="min-w-0 p-3">
-      <button type="button" class="block w-full text-left" title={tip} onclick={() => onopen?.(name)}>
-        <span class="block truncate text-sm font-medium text-ink hover:text-accent-400" title={tip}>
-          {title}
-        </span>
-      </button>
-      <p class="truncate text-xs text-ink-muted" title={tip}>{parent || '\u00a0'}</p>
-    </div>
+    <button
+      type="button"
+      class="group/details block w-full min-w-0 flex-1 p-3 text-left disabled:cursor-default"
+      disabled={!canOpen}
+      aria-label="Open {title}"
+      title={tip}
+      onclick={() => onopen?.(name)}
+    >
+      <span class="block truncate text-sm font-medium text-ink {canOpen ? 'group-hover/details:text-accent-400' : ''}" title={tip}>
+        {title}
+      </span>
+      <span class="block truncate text-xs text-ink-muted" title={tip}>{parent || '\u00a0'}</span>
+    </button>
   </article>
 {:else}
   <!-- List: horizontal row -->
@@ -83,13 +90,14 @@
     <button type="button" class="shrink-0 overflow-hidden rounded-md" aria-label="Open {title}" title={tip} onclick={() => (oncover ?? onopen)?.(name)}>
       {@render art('h-9 w-9')}
     </button>
-    <button type="button" class="min-w-0 flex-1 text-left" title={tip} onclick={() => onopen?.(name)}>
+    <button type="button" class="min-w-0 flex-1 text-left disabled:cursor-default" disabled={!canOpen} title={tip} onclick={() => onopen?.(name)}>
       <p class="truncate text-sm font-medium text-ink" title={tip}>
         {title}
       </p>
       <p class="truncate text-xs text-ink-muted" title={tip}>{parent || '\u00a0'}</p>
     </button>
     {@render bookmark('')}
+    <AddToQueueButton directory={name} compact />
     {@render playButton('')}
   </article>
 {/if}

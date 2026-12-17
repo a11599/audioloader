@@ -1,0 +1,16 @@
+[Unit]
+Description=Audioloader Music Library
+After=network.target mpd.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/share/audioloader/current
+EnvironmentFile=%h/.local/share/audioloader/audioloader.env
+ExecStart=%h/.local/share/audioloader/current/audioloader
+ExecStartPost=%h/.local/share/audioloader/current/check-startup.sh
+TimeoutStartSec=90
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

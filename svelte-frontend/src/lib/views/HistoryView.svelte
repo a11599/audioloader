@@ -1,8 +1,7 @@
 <script>
   import { onMount } from 'svelte'
   import { fetchSpec, loadFavourites } from '../stores/content.js'
-  import { historyQuery, setView } from '../stores/nav.js'
-  import { setSetting } from '../stores/config.js'
+  import { historyQuery, openFolder } from '../stores/nav.js'
   import LibrarySearchResults from '../components/ui/LibrarySearchResults.svelte'
   import ViewToggle from '../components/ui/ViewToggle.svelte'
   import MediaCollection from '../components/ui/MediaCollection.svelte'
@@ -14,20 +13,13 @@
   let error = $state('')
   let searchActive = $derived($historyQuery.trim().length >= 3)
 
-  // Opening a result jumps to Folders in that directory and leaves search mode.
-  function openFound(name) {
-    setSetting('last_directory', name)
-    historyQuery.set('')
-    setView('folders')
-  }
-
   // Load history; on failure keep retrying with backoff 1,2,4,8,8... s (reset on success).
   onMount(() => {
     let stopped = false
     let timer
     async function load(attempt = 0) {
       try {
-        // Favourites first so the heart flags are right (fixes the legacy race).
+        // Load favourites first so the heart flags are ready when history appears.
         await loadFavourites().catch(() => {})
         const list = await fetchSpec('history') // server already sends newest first
         if (stopped) return
@@ -62,7 +54,7 @@
   </div>
 
   {#if searchActive}
-    <LibrarySearchResults query={$historyQuery} onopen={openFound} />
+    <LibrarySearchResults query={$historyQuery} onopen={openFolder} />
   {:else if error}
     <EmptyState tone="error" title="Couldn't load history" message={error} actionLabel="Try again" onaction={() => location.reload()} />
   {:else if loading}

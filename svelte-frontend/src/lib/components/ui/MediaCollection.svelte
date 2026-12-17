@@ -1,8 +1,7 @@
 <script>
   import { viewPreference } from '../../stores/ui.js'
   import { favourites, groupItems, playDirectory, toggleFavourite } from '../../stores/content.js'
-  import { setSetting } from '../../stores/config.js'
-  import { setView } from '../../stores/nav.js'
+  import { openFolder as navigateFolder } from '../../stores/nav.js'
   import MediaItem from './MediaItem.svelte'
   import PlayVerification from './PlayVerification.svelte'
 
@@ -11,23 +10,20 @@
    * grouped: true -> alphabetical sections (same for grid and list); false -> server order
    * onopen(name): open a folder (Folders view only)
    */
-  let { items = [], grouped = true, onopen, forceGrid = false } = $props()
+  let { items = [], grouped = true, onopen, forceGrid = false, canOpen = true } = $props()
 
   let groups = $derived(grouped ? groupItems(items) : [{ initial: '', items }])
   let isGrid = $derived(forceGrid || $viewPreference === 'grid')
   let pending = $state(null)
   let status = $state('')
 
-  // Title click: open the folder. In Folders that navigates in place; elsewhere it jumps to Folders.
+  // Details click: open the folder. In Folders that navigates in place; elsewhere it jumps to Folders.
   function openFolder(name) {
     if (onopen) onopen(name)
-    else {
-      setSetting('last_directory', name)
-      setView('folders')
-    }
+    else navigateFolder(name)
   }
 
-  // Legacy cover rule: under 2 h is probably one album -> confirm play; otherwise open the folder.
+  // Under 2 h is probably one album: confirm play; otherwise open the folder.
   function pressCover(name) {
     const it = items.find((i) => i.name === name)
     if (it && it.playtime >= 7200) openFolder(name)
@@ -66,7 +62,7 @@
   {/if}
   <div
     class={isGrid
-      ? 'grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8'
+      ? 'grid grid-cols-2 gap-3 min-[450px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8'
       : 'flex flex-col gap-2'}
   >
     {#each group.items as it (it.name)}
@@ -78,6 +74,7 @@
         oncover={pressCover}
         ontogglefav={togglefav}
         {forceGrid}
+        {canOpen}
       />
     {/each}
   </div>

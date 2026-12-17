@@ -1,6 +1,7 @@
 import { writable, get } from 'svelte/store'
 import { apiUrl } from './config.js'
 import { refreshCurrentSong } from './mpd.js'
+import { responseError } from '../http.js'
 
 // Shared data layer for Folders / Favorites / History / Random.
 // Endpoint shapes: MPD_API_MAPPING.md sections 2.2 and 3.
@@ -10,7 +11,7 @@ export const favourites = writable(new Set())
 
 async function getJson(url) {
   const res = await fetch(url)
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  if (!res.ok) throw await responseError(res, url)
   return res.json()
 }
 
@@ -35,9 +36,9 @@ function compareNC(a, b) {
 }
 
 /**
- * Legacy grouping, as one model for both grid and list:
+ * Shared grouping model for grid and list:
  * sort by full path (case-insensitive), group by first letter of the title.
- * The initial is upper-cased so "a..." and "A..." share one group (legacy quirk fixed).
+ * Upper-case initials so "a..." and "A..." share one group.
  * Returns [{ initial, items }].
  */
 export function groupItems(items) {
@@ -55,8 +56,9 @@ export function groupItems(items) {
 
 /** /search -> { dirs, files } (same DirTree shape as /ls). Aborts via signal when superseded. */
 export async function searchFolders(pattern, signal) {
-  const res = await fetch(apiUrl('search', { pattern }), { signal })
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  const url = apiUrl('search', { pattern })
+  const res = await fetch(url, { signal })
+  if (!res.ok) throw await responseError(res, url)
   return parseTree(await res.json())
 }
 
@@ -66,7 +68,12 @@ export async function fetchDirectory(directory = '.') {
 }
 
 function parseTree(data) {
-  const tree = data.tree || []
+  const tree = (data.tree || []).filter((entry) => {
+    // Hide dot folders and search results inside them; keep the library root
+    // (".") and ordinary names containing dots.
+    const directory = entry.directory ?? String(entry.file || '').split('/').slice(0, -1).join('/')
+    return !directory.split('/').some((part) => part.startsWith('.') && part !== '.' && part !== '..')
+  })
   return {
     dirs: tree.filter((e) => 'directory' in e).map(toItem),
     files: tree
@@ -111,7 +118,7 @@ export async function generateRandomSet() {
   if (data.result !== 'ok') throw new Error('generate_randomset failed')
 }
 
-/** Legacy "Play": /addplay clears the queue and plays; the server also records history. */
+/** Replace the queue with this folder and play; the server also records history. */
 export async function playDirectory(directory) {
   const res = await fetch(apiUrl('addplay', { directory }, { withClient: true }))
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -119,7 +126,7 @@ export async function playDirectory(directory) {
 }
 
 // ---------------------------------------------------------------------------
-// Radio & Bandcamp (MPD_API_MAPPING.md sections 2.4 and 3.5)
+// Radio (MPD_API_MAPPING.md sections 2.4 and 3.1)
 // ---------------------------------------------------------------------------
 
 /** Radio history -> StreamItem[] newest first. A user with no file gets { tree: [] }. */
@@ -150,39 +157,17 @@ export async function searchRadio(pattern, signal) {
   }))
 }
 
-/** Bandcamp history -> StreamItem[] newest first. An empty user comes back as {}. */
-export async function fetchBandcampHistory() {
-  const data = await getJson(apiUrl('bandcamp_history', {}, { withClient: true }))
-  const urls = data.bandcamp_history || []
-  const links = data.links || {}
-  return urls
-    .map((u) => links[u])
-    .filter(Boolean)
-    .map((l) => ({ key: l.url, kind: 'bandcamp', name: l.title || l.url, url: l.url, stationuuid: '', favicon: l.favicon, subtitle: l.artist || '' }))
-    .reverse()
-}
-
-/** Resolve a Bandcamp/YouTube URL; the legacy client uses only tree[0]. Returns StreamItem | null. */
-export async function lookupBandcamp(pattern) {
-  const data = await getJson(apiUrl('search_bandcamp', { pattern }))
-  const t = (data.tree || [])[0]
-  if (!t) return null
-  return { key: t.url, kind: 'bandcamp', name: t.title || t.url, url: t.url, stationuuid: '', favicon: t.art, subtitle: t.artist || '' }
-}
-
-/** Play a radio station or Bandcamp/YouTube URL via /addplay (the server records history). */
+/** Play a radio station via /addplay (the server records history). */
 export async function playStream(item) {
-  const params = { url: item.url, name: item.name, favicon: item.favicon }
-  if (item.kind === 'radio') params.stationuuid = item.stationuuid
+  const params = { url: item.url, name: item.name, favicon: item.favicon, stationuuid: item.stationuuid }
   const res = await fetch(apiUrl('addplay', params, { withClient: true }))
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   await refreshCurrentSong()
 }
 
-/** Remove a radio/Bandcamp history entry. The endpoint takes no mpd_port. */
+/** Remove a radio history entry. The endpoint takes no mpd_port. */
 export async function removeStreamHistory(item) {
-  const params = { url: item.url }
-  if (item.kind === 'radio') params.stationuuid = item.stationuuid
+  const params = { url: item.url, stationuuid: item.stationuuid }
   const res = await fetch(apiUrl('remove_history', params, { withClient: true, withPort: false }))
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
 }
@@ -194,6 +179,19 @@ export async function removeStreamHistory(item) {
 /** Append one library file to the queue and start playing if idle (/addplay?file=). */
 export async function enqueueFile(file) {
   const res = await fetch(apiUrl('addplay', { file }))
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  await refreshCurrentSong()
+}
+
+/** Append a folder's tracks without changing current playback. */
+export async function enqueueDirectory(directory) {
+  const res = await fetch(apiUrl('queue_add', { directory }))
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+}
+
+/** Replace the queue with the track's folder and start at that track. */
+export async function playFile(file) {
+  const res = await fetch(apiUrl('play_file', { file }))
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   await refreshCurrentSong()
 }

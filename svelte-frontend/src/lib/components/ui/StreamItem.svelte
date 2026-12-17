@@ -2,8 +2,8 @@
   import { viewPreference } from '../../stores/ui.js'
 
   /**
-   * item: { key, kind: 'radio'|'bandcamp', name, subtitle, favicon, url }
-   * onplay(item): parent opens PlayVerification, then plays
+   * item: { key, name, subtitle, favicon, url }
+   * onplay(item): parent plays the station immediately
    * onremove(item): optional, removes a history entry
    */
   let { item, onplay, onremove } = $props()
@@ -28,11 +28,7 @@
   {:else}
     <div class="{sizeClass} flex items-center justify-center bg-surface-700 text-ink-faint" aria-hidden="true">
       <svg class="h-1/3 w-1/3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        {#if item.kind === 'radio'}
-          <path d="M4 9h16v11H4zM8 9l9-6M8 14h.01M8 17h8" />
-        {:else}
-          <path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" />
-        {/if}
+        <path d="M4 9h16v11H4zM8 9l9-6M8 14h.01M8 17h8" />
       </svg>
     </div>
   {/if}

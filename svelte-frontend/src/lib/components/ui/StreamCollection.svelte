@@ -2,7 +2,6 @@
   import { viewPreference } from '../../stores/ui.js'
   import { playStream } from '../../stores/content.js'
   import StreamItem from './StreamItem.svelte'
-  import PlayVerification from './PlayVerification.svelte'
 
   /**
    * items: StreamItem[] (shown in the given order)
@@ -12,11 +11,9 @@
   let { items = [], onremove, onplayed } = $props()
 
   let isGrid = $derived($viewPreference === 'grid')
-  let pending = $state(null)
   let status = $state('')
 
-  async function confirm({ item }) {
-    pending = null
+  async function play(item) {
     try {
       await playStream(item)
       status = ''
@@ -33,12 +30,10 @@
 
 <div
   class={isGrid
-    ? 'grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8'
+    ? 'grid grid-cols-2 gap-3 min-[450px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8'
     : 'flex flex-col gap-2'}
 >
   {#each items as it (it.key)}
-    <StreamItem item={it} onplay={(i) => (pending = i)} {onremove} />
+    <StreamItem item={it} onplay={play} {onremove} />
   {/each}
 </div>
-
-<PlayVerification item={pending} onconfirm={confirm} oncancel={() => (pending = null)} />

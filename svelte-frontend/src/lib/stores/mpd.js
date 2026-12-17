@@ -1,5 +1,6 @@
 import { writable, get } from 'svelte/store'
 import { config, apiUrl } from './config.js'
+import { responseError } from '../http.js'
 
 // MPD playback state store. Data shape and polling rules: MPD_API_MAPPING.md §2.3.
 
@@ -11,6 +12,10 @@ const STALE_POLL_MS = 60000 // re-poll if last poll started longer ago than this
 const FOCUS_STALE_MS = 30000 // on window focus, re-poll if older than this
 
 const initial = {
+  source: 'mpd',
+  albumart: '',
+  radio_name: '',
+  radio_song: '',
   state: 'stop',
   active: false,
   title: 'not playing',
@@ -23,14 +28,16 @@ const initial = {
   duration: 0,
   consume: false,
   volume: null, // 0-100, or null when MPD has no mixer
+  volume_fixed: false,
   outputs: [],
   snapcast_clients: [],
-  bandcamp_enabled: false,
-  default_stream: '',
   error: null,
 }
 
 export const mpd = writable({ ...initial })
+// Transport connectivity is separate from MPD/command errors: a rejected
+// request still means the web server is reachable.
+export const serverConnected = writable(true)
 
 let running = false
 let pollInFlight = false
@@ -56,7 +63,7 @@ function normalise(data) {
     ...data,
     elapsed: num(data.elapsed),
     duration: num(data.duration),
-    // consume arrives as the string "0"/"1" (legacy bug: "0" was truthy)
+    // MPD sends consume as "0"/"1"; parse it before testing its truth value.
     consume: data.consume === '1' || data.consume === 1 || data.consume === true,
     volume: normaliseVolume(data.volume),
     outputs: data.outputs || [],
@@ -75,17 +82,20 @@ function applyState(data) {
   failures = 0
   clearTimeout(snapshotRetry)
   mpd.set(normalise(data))
-  // Seed the stream URL from the server default when the user hasn't set one.
-  const c = get(config)
-  if (data.default_stream && !c.stream && !c.stream_updated) {
-    localStorage.setItem('stream', data.default_stream)
-    config.update((x) => ({ ...x, stream: data.default_stream }))
-  }
 }
 
 async function fetchJson(endpoint, signal) {
-  const res = await fetch(apiUrl(endpoint), { signal })
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  const params = endpoint === 'poll_currentsong' ? { source: get(mpd).source } : {}
+  const url = apiUrl(endpoint, params)
+  let res
+  try {
+    res = await fetch(url, { signal })
+  } catch (error) {
+    if (error.name !== 'AbortError') serverConnected.set(false)
+    throw error
+  }
+  serverConnected.set(true)
+  if (!res.ok) throw await responseError(res, url)
   return res.json()
 }
 
@@ -181,10 +191,27 @@ export function stopPolling() {
 export async function sendCommand(cmd) {
   lastPollStarted = 0
   try {
-    await fetch(apiUrl(cmd))
+    const res = await fetch(apiUrl(cmd, { source: get(mpd).source }))
+    if (!res.ok) throw new Error(await res.text() || `HTTP ${res.status}`)
   } catch (e) {
     mpd.update((s) => ({ ...s, error: e.message || String(e) }))
+    return
   }
+  await refreshCurrentSong()
+}
+
+/** Commit one seek to the track captured when dragging began. */
+export async function seekTrack(position, target) {
+  const state = get(mpd)
+  const currentId = state.source === 'spotify' ? state.file : state.songid
+  if (state.source !== target.source || state.file !== target.file || currentId !== target.id || get(config).mpd_server !== target.server) {
+    throw new Error('The track changed before seeking')
+  }
+  const url = apiUrl('seek', {
+    position, source: target.source, track_id: target.id, file: target.file, mpd_server: target.server,
+  })
+  const res = await fetch(url)
+  if (!res.ok) throw await responseError(res, url)
   await refreshCurrentSong()
 }
 
@@ -202,12 +229,15 @@ export async function toggleSnapcastClient(id, muted) {
 
 /** Set the MPD volume (0-100). Pass `final` on the last call of a drag to also refresh the state. */
 export async function setVolume(value, final = true) {
+  if (get(mpd).volume_fixed) return
   const v = Math.min(100, Math.max(0, Math.round(value)))
   mpd.update((s) => ({ ...s, volume: v }))
   try {
-    await fetch(apiUrl('volume', { value: String(v) }))
+    const res = await fetch(apiUrl('volume', { value: String(v), source: get(mpd).source }))
+    if (!res.ok) throw new Error(await res.text() || `HTTP ${res.status}`)
   } catch (e) {
     mpd.update((s) => ({ ...s, error: e.message || String(e) }))
+    return
   }
   if (final) await refreshCurrentSong()
 }

@@ -1,4 +1,5 @@
 *.code-workspace
+/deploy.local.env
 .vscode/
 yarn.lock
 config.container.py
@@ -6,7 +7,6 @@ config.container.py
 filelist
 config.py
 nohup.out
-angular/*.7z
 mpd/
 venv/
 *.pyc
@@ -36,7 +36,7 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
+/lib/
 lib64/
 parts/
 sdist/

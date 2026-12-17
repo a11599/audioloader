@@ -1,0 +1,11 @@
+[Unit]
+Description=Check Soloist login recovery every 30 seconds
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=30s
+AccuracySec=1s
+Unit=soloist-login-check.service
+
+[Install]
+WantedBy=timers.target

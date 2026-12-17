@@ -1,0 +1,12 @@
+[Unit]
+Description=Update expired Spotify Soloist binary
+After=network.target soloist.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/.local/share/audioloader/soloist
+ExecStart=%h/.local/share/audioloader/soloist/current/update-soloist.sh
+UMask=0077
+TimeoutStartSec=5min
+Restart=on-failure
+RestartSec=5min
