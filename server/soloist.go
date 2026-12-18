@@ -412,6 +412,24 @@ func (s *soloistClient) prepareLocal(ctx context.Context) error {
 	return nil
 }
 
+// Pause the local Connect session before shutdown without seeking, releasing
+// outputs, or touching Spotify playback on a different device.
+func (s *soloistClient) pauseForPower(ctx context.Context) (bool, error) {
+	if s == nil {
+		return false, nil
+	}
+	s.actions.Lock()
+	defer s.actions.Unlock()
+	s.mu.Lock()
+	active := s.connected && s.loggedIn && s.deviceActive
+	playing := s.status == "playing" || s.status == "buffering"
+	s.mu.Unlock()
+	if !active || !playing {
+		return active, nil
+	}
+	return true, s.send(ctx, "pause", nil)
+}
+
 func (s *soloistClient) control(ctx context.Context, command string, fields map[string]interface{}) error {
 	s.actions.Lock()
 	defer s.actions.Unlock()

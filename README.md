@@ -247,7 +247,7 @@ The user button opens the settings dialog.
 - **User**: your id (the `client_id`). It identifies your history / random album selection and favorites on the server, so that you can use the application from several devices — and have separate lists for everybody in the family. You can pick an existing user or create a new one.
 - **MPD server** (`host:port`): which MPD server this device talks to, default `localhost:6600`. (Tip: if you have a family, you can set up separate MPD server for everybody — it's not complicated.) Changing it reloads the views.
 - **Theme**: system, light or dark.
-- **Power**: Off or Reboot for the computer running Audioloader.
+- **Power**: Off or Reboot for the computer running Audioloader. Pauses local or Spotify playback and stops radio streams first.
 
 # Local development
 

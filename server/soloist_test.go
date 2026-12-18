@@ -140,6 +140,48 @@ func (f *fakeSoloist) play(t *testing.T) {
 	waitSoloist(t, func() bool { _, selected := f.client.snapshot(); return selected })
 }
 
+func TestSoloistPauseBeforePower(t *testing.T) {
+	for _, test := range []struct {
+		name, status              string
+		active, reject, wantPause bool
+	}{
+		{"playing", "playing", true, false, true},
+		{"buffering", "buffering", true, false, true},
+		{"paused", "paused", true, false, false},
+		{"another device", "playing", false, false, false},
+		{"pause rejected", "playing", true, true, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			f := newFakeSoloist(t)
+			f.play(t)
+			f.client.mu.Lock()
+			f.client.status, f.client.deviceActive = test.status, test.active
+			f.client.mu.Unlock()
+			f.mu.Lock()
+			before := len(f.commands)
+			f.reject = test.reject
+			f.mu.Unlock()
+			active, err := f.client.pauseForPower(context.Background())
+			if active != test.active || (err != nil) != test.reject {
+				t.Fatalf("active=%v error=%v", active, err)
+			}
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			want := []string{}
+			if test.wantPause {
+				want = []string{"pause"}
+			}
+			if got := f.commands[before:]; strings.Join(got, ",") != strings.Join(want, ",") {
+				t.Fatalf("unexpected Spotify commands (must not seek or stop): %v", got)
+			}
+		})
+	}
+	var disabled *soloistClient
+	if active, err := disabled.pauseForPower(context.Background()); active || err != nil {
+		t.Fatalf("disabled Soloist: active=%v error=%v", active, err)
+	}
+}
+
 func TestSoloistHeartbeatAfterCommandDeadline(t *testing.T) {
 	f := newFakeSoloist(t)
 	f.play(t)

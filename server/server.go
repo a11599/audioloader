@@ -448,7 +448,7 @@ func main() {
 	}
 
 	http.Handle("/static/", staticHandler())
-	http.HandleFunc("/power", newPowerHandler(runPowerCommand))
+	http.HandleFunc("/power", newPowerHandler(runPowerCommand, preparePowerPlayback))
 
 	// Set up HTTP routes
 	http.HandleFunc("/cover", coverHandler)

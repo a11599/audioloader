@@ -54,10 +54,13 @@ User-specific lists and mutations need `client_id`.
 | `/debug/mpd_metrics` | — | MPD connection metrics. |
 
 `POST /power` accepts JSON `{"action":"off"}` or `{"action":"reboot"}`.
-It queues a poweroff or reboot of the Audioloader host using
-`sudo -n systemctl --no-block`. Success is HTTP 202; invalid requests return 400,
+It interrupts any startup cue, pauses local Soloist playback or the configured
+MPD server (stops HTTP/HTTPS radio streams), then queues a poweroff or reboot of
+the Audioloader host using `sudo -n systemctl --no-block`. Queues are preserved;
+paused tracks are not rewound. Success is HTTP 202; invalid requests return 400,
 other methods 405, non-JSON bodies 415, cross-origin browser requests 403, and
-command failures 503. It does not target the selected MPD server.
+power command failures 503. Playback preparation failures are logged and do not
+cancel the power action. It does not target the UI-selected MPD server.
 
 The server embeds its frontend files and serves them at `/static/`; `/` redirects
 to the UI. Rebuild the Go binary after rebuilding frontend assets.

@@ -23,7 +23,51 @@ func runPowerCommand(ctx context.Context, name string, args ...string) error {
 	return err
 }
 
-func newPowerHandler(run func(context.Context, string, ...string) error) http.HandlerFunc {
+func preparePowerPlayback(ctx context.Context) error {
+	if err := interruptStartupSound(ctx); err != nil {
+		return err
+	}
+	if active, err := spotify.pauseForPower(ctx); active || err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return withMPDAudio(mpdHost, mpdPort, pauseMPDForPower)
+}
+
+func pauseMPDForPower(w *mpdAudioConnection) error {
+	status, err := w.command("status")
+	if err != nil {
+		return err
+	}
+	playing := false
+	for _, row := range status {
+		if row == "state: play" {
+			playing = true
+		}
+	}
+	if !playing {
+		return nil
+	}
+	song, err := w.command("currentsong")
+	if err != nil {
+		return err
+	}
+	command := "pause 1"
+	for _, row := range song {
+		if file, ok := strings.CutPrefix(row, "file: "); ok {
+			uri, err := url.Parse(file)
+			if err == nil && (uri.Scheme == "http" || uri.Scheme == "https") {
+				command = "stop" // A live radio stream cannot meaningfully pause.
+			}
+		}
+	}
+	_, err = w.command(command)
+	return err
+}
+
+func newPowerHandler(run func(context.Context, string, ...string) error, prepare func(context.Context) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", http.MethodPost)
@@ -73,6 +117,12 @@ func newPowerHandler(run func(context.Context, string, ...string) error) http.Ha
 			http.Error(w, "Choose off or reboot", http.StatusBadRequest)
 			return
 		}
+		playbackCtx, cancelPlayback := context.WithTimeout(r.Context(), 10*time.Second)
+		if err := prepare(playbackCtx); err != nil {
+			log.Warn().Err(err).Msg("Could not pause playback; continuing with host power action")
+		}
+		cancelPlayback()
+		// Give the power command its own deadline even if playback timed out.
 		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 		defer cancel()
 		// Fixed arguments, no shell. --no-block queues the systemd job so the
