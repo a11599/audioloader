@@ -436,6 +436,7 @@ func main() {
 	if err := os.MkdirAll(clientDB, 0700); err != nil {
 		log.Fatal().Err(err).Str("path", clientDB).Msg("Cannot create client database directory")
 	}
+	startupCue = newStartupSoundPlayer(ctx, configuredStartupSound(), mpdHost, mpdPort, clientDB)
 	if endpoint := getEnv("AL_SOLOIST_URL", ""); endpoint != "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
@@ -494,8 +495,14 @@ func main() {
 
 	// Start HTTP server
 	log.Info().Str("function", "main").Msg(fmt.Sprintf("Starting server on: http://localhost:%v/", listeningPort))
-	http.ListenAndServe(":"+listeningPort, handler)
-	// log.Fatal()
+	listener, err := net.Listen("tcp", ":"+listeningPort)
+	if err != nil {
+		log.Fatal().Err(err).Msg("Cannot listen for HTTP requests")
+	}
+	go startupCue.run()
+	if err := http.Serve(listener, handler); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Fatal().Err(err).Msg("HTTP server stopped")
+	}
 }
 
 func coverHandler(w http.ResponseWriter, r *http.Request) {
@@ -1131,6 +1138,10 @@ func removeItem(slice []string, item string) []string {
 }
 
 func mpdProxyHandler(w http.ResponseWriter, r *http.Request) {
+	if err := interruptStartupSoundRequest(r); err != nil {
+		http.Error(w, "Could not finish startup sound cleanup", http.StatusServiceUnavailable)
+		return
+	}
 	if routeSpotifyCommand(w, r) {
 		return
 	}
@@ -2052,6 +2063,10 @@ func countHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func toggleOutputHandler(w http.ResponseWriter, r *http.Request) {
+	if err := interruptStartupSoundRequest(r); err != nil {
+		http.Error(w, "Could not finish startup sound cleanup", http.StatusServiceUnavailable)
+		return
+	}
 	outputID := r.URL.Query().Get("output")
 	log.Debug().Str("function", "toggleOutputHandler").Msg(fmt.Sprintf("outputID: %v", outputID))
 

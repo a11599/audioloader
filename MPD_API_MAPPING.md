@@ -64,6 +64,13 @@ to the UI. Rebuild the Go binary after rebuilding frontend assets.
 
 ## 2. Configuration and payloads
 
+`AL_STARTUP_SOUND` optionally specifies a local audio file, with home and
+environment-variable expansion. It is disabled when empty. Once per Linux boot,
+Audioloader plays it through a temporary MPD partition after HTTP/MPD readiness,
+preserving the default partition's queue and playback state. It requires local
+MPD, yields to playback commands and Spotify takeover, and restores borrowed
+outputs after completion or on recovery. See [startup sound](README.md#optional-startup-sound).
+
 ### 2.1 Configuration
 
 `config.js` fetches `app-config.json` relative to Vite's `BASE_URL` before views

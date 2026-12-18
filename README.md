@@ -161,6 +161,7 @@ Binary packages are not provided, you need to compile and deploy manually. Use a
     |`AL_LOG_LEVEL`|`info`|Audioloader log level. Possible values (in decreasing verbosity) are `debug`, `info`, `warn` and `error`.|
     |`AL_SNAPCAST_HOST`||URL of the snapcast server to get the list of clients.|
     |`AL_APP_NAME`|`audioloader`|App name displayed in the top left corner of the web UI. Use it to display something meaningful such as `Living room`.|
+    |`AL_STARTUP_SOUND`||Optional local startup sound file, played once per boot after audioloader started. Can be any type that MPD supports.|
     |`AL_SOLOIST_URL`||Spotify Soloist websocket API address. Set by `./scripts/deploy-soloist.sh`.|
     |`AL_SOLOIST_YIELD_PATH`||Path of the yield file for ALSA audio. Set by `./scripts/deploy-soloist.sh`.|
 

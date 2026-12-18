@@ -327,6 +327,11 @@ func (s *soloistClient) arbitrate(ctx context.Context) {
 		release := s.selected && !available
 		s.mu.Unlock()
 		if claim {
+			if err := interruptStartupSound(ctx); err != nil {
+				log.Warn().Err(err).Msg("Could not finish startup sound before Spotify takeover")
+				s.actions.Unlock()
+				continue
+			}
 			if err := s.stopLocal(); err != nil {
 				log.Warn().Err(err).Msg("Could not release MPD outputs for Spotify takeover")
 			} else if err := s.allowAudio(); err != nil {
