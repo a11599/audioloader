@@ -9,11 +9,9 @@
 
 ## Debian host environment
 
-- App's install path: /home/{username}/.local/share/audioloader
-- Default music library: /home/{username}/Music
+- App's install path: `/home/<username>/.local/share/audioloader`
+- Default music library: `/home/<username>/Music`
 
-Deployment username and host: `DEPLOY_USER` and `DEPLOY_HOST` in the git-ignored `deploy.local.env`.
-Complete ALSA device string, including its prefix: `DEPLOY_ALSA_CARD` in the same file, used unchanged for Soloist deployment.
-Installers resolve paths relative to the target account's home directory.
-Deployment detects Debian userspace architecture over SSH before building.
-Build-only mode requires an explicit `--arch <Debian architecture>`.
+## Status
+
+When updating documentation, keep the updates short, dense and concise so another agent can pick up without having to parse the entire source code. Don't include conversational fluff or personal data. Current project status, important implementation details and decisions are kept in STATUS.md, read it before working on the codebase. Put only API contract in MPD_API_MAPPING.md should only contain the API contract of Audioloader, SOLOIST.md should only contain setup and operational related guide for Soloist. Do not update AGENTS.md.
