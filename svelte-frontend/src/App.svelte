@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { config, loadConfig } from './lib/stores/config.js'
   import { startPolling, stopPolling } from './lib/stores/mpd.js'
+  import { startLibraryRefreshPolling } from './lib/stores/libraryRefresh.js'
   import { currentView, startNavigation } from './lib/stores/nav.js'
   import Sidebar from './lib/components/layout/Sidebar.svelte'
   import BottomNav from './lib/components/layout/BottomNav.svelte'
@@ -21,12 +22,14 @@
     const stopNavigation = startNavigation(content)
     let stopped = false
     let timer
+    let stopLibraryRefresh
     // Views are only mounted once the config (server URL) is known; retry with backoff 1,2,4,8,8... s.
     async function boot(attempt = 0) {
       const c = await loadConfig()
       if (stopped) return
       if (c.loaded) {
         startPolling()
+        stopLibraryRefresh = startLibraryRefreshPolling()
       } else {
         timer = setTimeout(() => boot(attempt + 1), Math.min(1000 * 2 ** attempt, 8000))
       }
@@ -36,6 +39,7 @@
       stopped = true
       clearTimeout(timer)
       stopPolling()
+      stopLibraryRefresh?.()
       stopNavigation()
     }
   })

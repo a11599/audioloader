@@ -235,3 +235,47 @@ func TestCoverHandlerCachesLookupsAndMissingArtwork(t *testing.T) {
 		t.Fatal("deleted cover did not invalidate its filename cache")
 	}
 }
+
+func TestCoverCacheInvalidatesServerAndDiscardsOldLookups(t *testing.T) {
+	c := newCoverCache(10)
+	for key, value := range map[coverCacheKey]string{
+		{"localhost", "6600", "Artist/Album"}:    "old.jpg",
+		{"127.0.0.1", "6600", "Artist/Missing"}:  "",
+		{"other-server", "6600", "Artist/Album"}: "other.jpg",
+		{"localhost", "6601", "Artist/Album"}:    "other-port.jpg",
+	} {
+		value := value
+		if _, err := c.lookup(context.Background(), key, func() (string, error) { return value, nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	key := coverCacheKey{"::1", "6600", "Artist/Pending"}
+	started, release, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	finish := func() { once.Do(func() { close(release) }) }
+	t.Cleanup(func() { finish(); <-done })
+	go func() {
+		defer close(done)
+		_, _ = c.lookup(context.Background(), key, func() (string, error) {
+			close(started)
+			<-release
+			return "stale.jpg", nil
+		})
+	}()
+	<-started
+	c.invalidateServer("LOCALHOST", "6600")
+	c.mu.Lock()
+	if len(c.entries) != 2 || len(c.pending) != 0 {
+		t.Error("server invalidation did not isolate cached hits, misses and pending lookups")
+	}
+	c.mu.Unlock()
+	if got, err := c.lookup(context.Background(), key, func() (string, error) { return "fresh.jpg", nil }); err != nil || got != "fresh.jpg" {
+		t.Fatalf("new request joined a stale lookup: %q, %v", got, err)
+	}
+	finish()
+	<-done
+	got, err := c.lookup(context.Background(), key, func() (string, error) { t.Error("fresh entry disappeared"); return "unexpected.jpg", nil })
+	if err != nil || got != "fresh.jpg" {
+		t.Fatalf("old lookup overwrote the refreshed cache: %q, %v", got, err)
+	}
+}

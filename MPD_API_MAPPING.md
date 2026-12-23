@@ -18,6 +18,7 @@ Common `mpd_server` and `client_id` parameters are omitted below.
 | `/poll_currentsong` | optional `source` | Long poll for playback changes; MPD waits up to 60s, Spotify heartbeat 15s. |
 | `/ls` | `directory` (`.` for root) | Folder entries and track metadata. |
 | `/search` | `pattern` | Library search in the same tree format. |
+| `/library_refresh` | GET for status; POST JSON `directory`, `mode` | Start/poll MPD library refresh; see below. |
 | `/cover` | `directory`, optional `response_type=redirect` | Folder artwork, served directly by default; fallback when missing. |
 | `/favourites`, `/history`, `/randomset` | — | Saved directory lists. |
 | `/generate_randomset` | optional `set_filter` | Generate 12-folder random set; `{result: "ok"}` on success. |
@@ -88,6 +89,12 @@ Local Stop preserves queue/selection; Play after Stop restarts that track, Play 
 `/seek` accepts finite nonnegative seconds, clamped to duration, for playing/paused tracks without changing queue/state. `track_id` (MPD ID or Spotify URI) and `file` optionally guard identity; stale requests return 409. Spotify receives integer milliseconds. Stopped tracks and streams without known duration cannot be seeked.
 
 Spotify controls apply only to the configured default MPD host/port (including loopback aliases). Next/Previous map to `skip_next`/`skip_prev`, except Previous seeks to zero above five seconds. Stop pauses and rewinds (also releases hardware in direct ALSA mode); Pause retains position. Rejections return 502, invalid volume 400, fixed-output volume changes 409. Starting MPD yields local Spotify; Spotify takeover preserves the MPD queue.
+
+## Library refresh
+
+`POST /library_refresh?mpd_server=<host:port>` requires JSON `{"directory":"Artist/Album","mode":"update"}`. `update` scans new/modified media; `rescan` also rereads unchanged media. Empty directory, `.` or `/` targets the whole library. Other paths must be library-relative, without traversal, URL schemes, NUL or line breaks.
+
+Returns 202 with `{running: true, job_id: <positive integer>}`. `GET /library_refresh` polls the selected MPD directly, returning `{running, job_id}`; idle means `false` and `0`. Before reporting completion of a started or observed scan, the server invalidates cached folder-art lookups for that MPD server (including cached misses). No percentage is available. Scan commands run in MPD's background without changing playback or the queue. An existing scan returns 409; invalid input 400, unsupported method 405, non-JSON POST 415, MPD failures 502.
 
 ## Host power
 

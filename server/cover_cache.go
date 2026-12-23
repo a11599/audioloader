@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"regexp"
+	"strings"
 	"sync"
 	"time"
 
@@ -88,7 +89,10 @@ func (c *coverCache) lookup(ctx context.Context, key coverCacheKey, load func() 
 
 	lookup.filename, lookup.err = load()
 	c.mu.Lock()
-	if lookup.err == nil {
+	// An invalidation can detach this lookup while it is loading. Do not let
+	// its stale result repopulate the cache or remove a newer pending lookup.
+	current := c.pending[key] == lookup
+	if current && lookup.err == nil {
 		// Evict the entry closest to expiry when the cache is full. This also
 		// removes expired entries without needing a background cleanup worker.
 		if len(c.entries) >= c.capacity {
@@ -107,7 +111,9 @@ func (c *coverCache) lookup(ctx context.Context, key coverCacheKey, load func() 
 		}
 		c.entries[key] = coverCacheEntry{filename: lookup.filename, expires: c.now().Add(ttl)}
 	}
-	delete(c.pending, key)
+	if current {
+		delete(c.pending, key)
+	}
 	close(lookup.done)
 	c.mu.Unlock()
 	return lookup.filename, lookup.err
@@ -116,5 +122,25 @@ func (c *coverCache) lookup(ctx context.Context, key coverCacheKey, load func() 
 func (c *coverCache) invalidate(key coverCacheKey) {
 	c.mu.Lock()
 	delete(c.entries, key)
+	delete(c.pending, key)
 	c.mu.Unlock()
+}
+
+func (c *coverCache) invalidateServer(host, port string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	matches := func(key coverCacheKey) bool {
+		return normalizeMPDPort(key.port) == normalizeMPDPort(port) &&
+			(strings.EqualFold(key.host, host) || isLoopbackHost(key.host) && isLoopbackHost(host))
+	}
+	for key := range c.entries {
+		if matches(key) {
+			delete(c.entries, key)
+		}
+	}
+	for key := range c.pending {
+		if matches(key) {
+			delete(c.pending, key)
+		}
+	}
 }

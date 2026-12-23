@@ -5,6 +5,8 @@
   import ViewToggle from '../components/ui/ViewToggle.svelte'
   import AddToQueueButton from '../components/ui/AddToQueueButton.svelte'
   import FavouriteButton from '../components/ui/FavouriteButton.svelte'
+  import LibraryRefreshButton from '../components/ui/LibraryRefreshButton.svelte'
+  import { libraryRefresh } from '../stores/libraryRefresh.js'
   import MediaCollection from '../components/ui/MediaCollection.svelte'
   import EmptyState from '../components/ui/EmptyState.svelte'
   import LoadingSkeleton from '../components/ui/LoadingSkeleton.svelte'
@@ -19,6 +21,7 @@
   let startingTrack = $state(false)
   let reload = $state(0)
   let searchActive = $derived($folderQuery.trim().length >= 3)
+  let refreshRevision = $derived($libraryRefresh.revision)
 
   // Breadcrumb: Music library root, then each path segment.
   let crumbs = $derived.by(() => {
@@ -45,6 +48,7 @@
   $effect(() => {
     const target = $currentDirectory
     reload
+    refreshRevision
     let stopped = false
     loading = true
     error = ''
@@ -122,9 +126,12 @@
           {c.name}
         </button>
       {/each}
-      {#if dir !== '.'}
-        <FavouriteButton class="ml-auto" active={$favourites.has(dir)} label={baseName(dir)} ontoggle={togglecurrent} />
-      {/if}
+      <div class="ml-auto flex items-center gap-2">
+        {#if dir !== '.'}
+          <FavouriteButton active={$favourites.has(dir)} label={baseName(dir)} ontoggle={togglecurrent} />
+        {/if}
+        <LibraryRefreshButton directory={dir} />
+      </div>
     </nav>
 
     {#if error}

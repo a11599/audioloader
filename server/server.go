@@ -465,6 +465,7 @@ func main() {
 	http.HandleFunc("/lsinfo", mpdProxyHandler)
 	http.HandleFunc("/ls", mpdProxyHandler)
 	http.HandleFunc("/search", mpdProxyHandler)
+	http.HandleFunc("/library_refresh", libraryRefreshHandler)
 	http.HandleFunc("/addplay", mpdProxyHandler)
 	http.HandleFunc("/play_file", mpdProxyHandler)
 	http.HandleFunc("/play", mpdProxyHandler)
