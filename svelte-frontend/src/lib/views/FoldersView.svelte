@@ -115,7 +115,7 @@
     </div>
     <LibrarySearchResults query={$folderQuery} onopen={openFolder} />
   {:else}
-    <nav class="mb-4 flex flex-wrap items-center gap-1 text-sm" aria-label="Breadcrumb">
+    <nav class="-ml-2 -mr-1 mb-4 flex flex-wrap items-center gap-1 text-sm" aria-label="Breadcrumb">
       {#each crumbs as c, i (c.dir)}
         {#if i > 0}<span class="text-ink-faint">/</span>{/if}
         <button
