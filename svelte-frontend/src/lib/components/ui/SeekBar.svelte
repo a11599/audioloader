@@ -5,6 +5,7 @@
   let { elapsed = 0, duration = 0, active = false, target, onseek, preview = $bindable(null) } = $props()
   let pending = $state(false)
   let error = $state('')
+  let pointerFocus = $state(false)
   let disabled = $derived(!active || !Number.isFinite(duration) || duration <= 0 || !target.file)
   let key = $derived(`${target.server}|${target.source}|${target.id ?? ''}|${target.file || ''}`)
   let value = $derived(Math.max(0, Math.min(duration, preview ?? elapsed)))
@@ -16,7 +17,7 @@
   }
 </script>
 
-<div class="relative h-1 w-full shrink-0 bg-surface-600 focus-within:ring-2 focus-within:ring-accent-400">
+<div class="relative h-1 w-full shrink-0 bg-surface-600 {pointerFocus ? '' : 'focus-within:ring-2 focus-within:ring-accent-400'}">
   {#key key}
     <div
       class="h-full bg-accent-400"
@@ -33,6 +34,9 @@
     aria-label="Seek track"
     aria-valuetext={`${fmt(value)} of ${fmt(duration)}`}
     aria-busy={pending}
+    onpointerdown={() => pointerFocus = true}
+    onkeydown={() => pointerFocus = false}
+    onblur={() => pointerFocus = false}
     class="absolute inset-x-0 -top-2.5 z-20 m-0 h-6 w-full touch-none cursor-pointer opacity-0 disabled:cursor-default"
     use:seekProgress={{
       key, target, duration, disabled,
