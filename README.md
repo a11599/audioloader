@@ -47,7 +47,8 @@ This is a heavily customized version of [Audioloader](https://github.com/krisek/
 ### Fixes, changes, removals
 
 - Added: Power off / reboot option in web UI's user selection popup.
-- Added: Folder name expansion (`~` works in environment variable-supplied paths).
+- Added: Folder name expansion (`~/` works in environment variable-supplied paths).
+- Added: MPD library update/rescan for a specific folder or entire library.
 - Changed: All web UI frontend files packaged into the server executable and served from memory.
 - Fixed: Properly escape search for radio (fix spaces and other special characters).
 - Removed: Bandcamp/YouTube integration, Gnome shell extension, Android app. They are not used and tested/maintained in this fork.
