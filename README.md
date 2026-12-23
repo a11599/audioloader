@@ -87,7 +87,15 @@ Binary packages are not provided, you need to compile and deploy manually. Use a
 
 1. Setup the development environment: Have `go`, `node`, `npm` and `git` installed. You may need some additional packages, although those should mostly be installed by Linux distributions by default. If you want to change functionality, you will also need `gcc` for some tests.
 
-2. Setup the target environment and make sure ALSA outputs audio through the targeted device at the desired sample rates reliably. This app was developed for Debian 13 targets. It may work with other Linux flavors, but you might need to adjust the deployment scripts.
+2. Setup the target environment. Audioloader supports output through both ALSA and Pulseaudio/Pipewire. Setup your desired audio output and make sure you can play back audio through the targeted device at the desired sample rates reliably. This app was developed for Debian 13 targets. It may work with other Linux flavors, but you might need to adjust the deployment scripts.
+
+    For PipeWire:
+
+    - Install `pipewire pipewire-pulse wireplumber pulseaudio-utils rtkit` explicitly and enable the user's `pipewire.socket`, `pipewire-pulse.socket`, and `wireplumber.service`. Both MPD and Soloist must have access to that user's audio server.
+
+    - Adjust and copy [rate policy](deploy/pipewire/10-audioloader.conf) into `~/.config/pipewire/pipewire.conf.d/` according to your DAC's capabilities into `~/.config/pipewire/pipewire-pulse.conf.d/`. Default rate is 44.1 kHz; other listed rates can switch while idle.
+    - To disable volume changes in Spotify or MPD, copy [fixed-volume policy](deploy/pipewire/60-audioloader-pulse.conf) into `~/.config/pipewire/pipewire-pulse.conf.d/`.
+    - Restart PipeWire/PipeWire-Pulse after changes.
 
 3. Create a user for the app (for example `music`). Setup [passwordless login](https://wiki.debian.org/Setup%20SSH%20Passwordless%20Login).
 
@@ -129,7 +137,7 @@ Binary packages are not provided, you need to compile and deploy manually. Use a
     DEPLOY_ALSA_CARD=CARD=plughw:AudioCard,DEV=0
     ```
 
-    Replace `DEPLOY_USER` with the username created for the app, `DEPLOY_HOST` with the hostname, IP or SSH alias of the target. If you want to use Spotify connect, update `DEPLOY_ALSA_CARD` with the card and device ID of the audio device for the playback. Use `aplay -L` to list ALSA audio devices. Spotify outputs floating point samples, if the device does not support this format directly, use a device with the `plughw:` prefix to enable sample format conversion.
+    Replace `DEPLOY_USER` with the username created for the app, `DEPLOY_HOST` with the hostname, IP or SSH alias of the target. If you want to use Spotify connect with ALSA, update `DEPLOY_ALSA_CARD` with the card and device ID of the audio device for the playback. Use `aplay -L` to list ALSA audio devices. Spotify outputs floating point samples, if the device does not support this format directly, use a device with the `plughw:` prefix to enable sample format conversion.
 
 7. Compile and deploy the app to the target.
 
@@ -161,9 +169,10 @@ Binary packages are not provided, you need to compile and deploy manually. Use a
     |`AL_LOG_LEVEL`|`info`|Audioloader log level. Possible values (in decreasing verbosity) are `debug`, `info`, `warn` and `error`.|
     |`AL_SNAPCAST_HOST`||URL of the snapcast server to get the list of clients.|
     |`AL_APP_NAME`|`audioloader`|App name displayed in the top left corner of the web UI. Use it to display something meaningful such as `Living room`.|
+    |`AL_AUDIO_BACKEND`|`auto`|Select audio backend for playback. Supported values are `pulse` for PulseAudio/PipeWire-Pulse, `alsa` for ALSA and `auto` for auto-detect (use PulseAudio/PipeWire-Pulse when available, otherwise direct ALSA). Configure MPD accordingly. Restart Audioloader and Soloist services after changing it.|
     |`AL_STARTUP_SOUND`||Optional local startup sound file, played once per boot after audioloader started. Can be any type that MPD supports.|
     |`AL_SOLOIST_URL`||Spotify Soloist websocket API address. Set by `./scripts/deploy-soloist.sh`.|
-    |`AL_SOLOIST_YIELD_PATH`||Path of the yield file for ALSA audio. Set by `./scripts/deploy-soloist.sh`.|
+    |`AL_SOLOIST_YIELD_PATH`||Path of the yield file for Spotify Soloist ALSA output. Set by `./scripts/deploy-soloist.sh`.|
 
     For simple use, set `AL_LIBRARY_PATH` if your library is outside `~/Music`. The server creates the client database directory automatically.
 

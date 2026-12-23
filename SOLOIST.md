@@ -1,6 +1,6 @@
 # Spotify Connect through Soloist
 
-Optional Spotify Connect playback through the official Soloist daemon and the MIT [Pulse-to-ALSA shim](https://github.com/foonerd/alsa_soloist_connect). No PulseAudio/PipeWire server is required. Implementation and recovery details: [STATUS.md](STATUS.md#soloist-implementation); HTTP controls: [API reference](MPD_API_MAPPING.md).
+Optional Spotify Connect playback through the official Soloist daemon. Uses PulseAudio (including PipeWire-Pulse) when available; otherwise uses the MIT [Pulse-to-ALSA shim](https://github.com/foonerd/alsa_soloist_connect). Implementation details: [STATUS.md](STATUS.md#soloist-implementation); HTTP controls: [API reference](MPD_API_MAPPING.md).
 
 ## Installation
 
@@ -14,7 +14,7 @@ DEPLOY_HOST=audio-server
 DEPLOY_ALSA_CARD=plughw:CARD=AudioCard,DEV=0
 ```
 
-Use the complete ALSA device string; it is copied unchanged. Prefer `plughw:` when hardware needs conversion from floating-point samples. Then run:
+When playing directly through ALSA, use the complete ALSA device string; it is copied unchanged. Prefer `plughw:` when hardware needs conversion from floating-point samples. Then run:
 
 ```bash
 ./scripts/deploy-soloist.sh
@@ -39,11 +39,17 @@ Apply edits with `systemctl --user restart soloist.service`. Updates preserve th
 
 The installer configures Audioloader's `AL_SOLOIST_URL` and `AL_SOLOIST_YIELD_PATH`. Empty `AL_SOLOIST_URL` disables integration. For manual setup, use the loopback WebSocket API (`ws://127.0.0.1:9878`) and match the yield path to the launcher's `APULSE_YIELD_PATH`; `~/` is supported. Do not expose the WebSocket port to clients.
 
+## Audio backend
+
+`AL_AUDIO_BACKEND` in `audioloader.env` applies to both services: `auto` (default) probes `pactl info`, `pulse` requires a reachable server, `alsa` forces the original direct shim. Selection happens on service startup; after changing the setting or server availability, restart Audioloader and Soloist together. Runtime server failure does not seamlessly migrate a playing stream. `SOLOIST_ALSA_DEVICE` remains the direct fallback device.
+
+In PipeWire mode, the supplied fixed-volume rule keeps marked Soloist streams at unity even if Spotify's slider moves. Audioloader also restores reported native-Pulse volume to 100. Plain PulseAudio lacks that PipeWire gain clamp; it relies on Audioloader's volume correction. Normalization remains disabled.
+
 ## Playback
 
-Select the configured Connect device from Spotify on the same LAN. Audioloader automatically yields MPD's ALSA output to Spotify and restores it for local playback, preserving the queue. MPD may use `always_on "yes"` and `close_on_pause "no"`.
+Select the configured Connect device from Spotify on the same LAN. Audioloader stops MPD for Spotify takeover and pauses local Spotify for MPD playback, preserving the queue. With Pulse, the server owns the DAC continuously; direct ALSA uses the existing yield/restore handoff. MPD's direct output may use `always_on "yes"` and `close_on_pause "no"`.
 
-The player bar shows Spotify metadata/artwork and transport controls. Pause retains position; Stop pauses, rewinds and releases ALSA. Playback transferred to another Spotify device is left alone. MPD servers other than the configured default remain independent.
+The player bar shows Spotify metadata/artwork and transport controls. Pause retains position; Stop pauses and rewinds, also releasing ALSA in direct mode. Playback transferred to another Spotify device is left alone. MPD servers other than the configured default remain independent.
 
 ## Recovery and maintenance
 

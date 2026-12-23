@@ -87,7 +87,7 @@ Local Stop preserves queue/selection; Play after Stop restarts that track, Play 
 
 `/seek` accepts finite nonnegative seconds, clamped to duration, for playing/paused tracks without changing queue/state. `track_id` (MPD ID or Spotify URI) and `file` optionally guard identity; stale requests return 409. Spotify receives integer milliseconds. Stopped tracks and streams without known duration cannot be seeked.
 
-Spotify controls apply only to the configured default MPD host/port (including loopback aliases). Next/Previous map to `skip_next`/`skip_prev`, except Previous seeks to zero above five seconds. Stop pauses, rewinds and releases ALSA; Pause retains position. Rejections return 502, invalid volume 400, fixed-output volume changes 409. Starting MPD yields local Spotify; Spotify takeover preserves the MPD queue.
+Spotify controls apply only to the configured default MPD host/port (including loopback aliases). Next/Previous map to `skip_next`/`skip_prev`, except Previous seeks to zero above five seconds. Stop pauses and rewinds (also releases hardware in direct ALSA mode); Pause retains position. Rejections return 502, invalid volume 400, fixed-output volume changes 409. Starting MPD yields local Spotify; Spotify takeover preserves the MPD queue.
 
 ## Host power
 

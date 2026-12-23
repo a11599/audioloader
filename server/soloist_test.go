@@ -182,6 +182,29 @@ func TestSoloistPauseBeforePower(t *testing.T) {
 	}
 }
 
+func TestSoloistPulseFixedVolumeResetsRemoteChanges(t *testing.T) {
+	f := newFakeSoloist(t)
+	f.play(t)
+	directory := filepath.Dir(f.client.yieldPath)
+	for name, data := range map[string]string{"audio-backend": "pulse\n", "fixed-volume": "100\n"} {
+		if err := os.WriteFile(filepath.Join(directory, name), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.emit(t, map[string]interface{}{"type": "volume_changed", "volume": 20})
+	waitSoloist(t, func() bool {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		for i, command := range f.commands {
+			if command == "set_volume" && f.payloads[i]["volume"] == float64(100) {
+				return true
+			}
+		}
+		return false
+	})
+	f.emit(t, map[string]interface{}{"type": "volume_changed", "volume": 100})
+}
+
 func TestSoloistHeartbeatAfterCommandDeadline(t *testing.T) {
 	f := newFakeSoloist(t)
 	f.play(t)

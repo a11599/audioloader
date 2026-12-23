@@ -179,6 +179,7 @@ test('launcher uses ALSA default for missing output and honors an explicit card'
       ...process.env,
       PATH: `${directory}/bin:${process.env.PATH}`,
       SOLOIST_API_KEY: 'fixture-key',
+      AL_AUDIO_BACKEND: 'alsa',
       SOLOIST_LAUNCH_TEST_OUTPUT: `${directory}/device`,
     }
     delete environment.SOLOIST_ALSA_DEVICE
@@ -208,6 +209,7 @@ test('fixed output bypasses shim volume, forces startup to 100, and can be disab
       PATH: `${directory}/bin:${process.env.PATH}`,
       SOLOIST_API_KEY: 'fixture-key',
       SOLOIST_INITIAL_VOLUME: '23',
+      AL_AUDIO_BACKEND: 'alsa',
       SOLOIST_LAUNCH_TEST_OUTPUT: `${directory}/arguments`,
     }
     delete env.SOLOIST_FIXED_VOLUME
@@ -227,4 +229,43 @@ test('fixed output bypasses shim volume, forces startup to 100, and can be disab
     env: { ...process.env, SOLOIST_API_KEY: 'fixture-key', SOLOIST_FIXED_VOLUME: 'invalid' }, encoding: 'utf8',
   })
   assert.equal(result.status, 78)
+})
+
+test('launcher prefers a reachable Pulse server and retains explicit/unavailable ALSA fallback', async t => {
+  const directory = await mkdtemp(`${testRoot}/pulse-launcher-`)
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  await mkdir(`${directory}/current`)
+  await mkdir(`${directory}/bin`)
+  await writeFile(`${directory}/current/run-soloist.sh`, await readFile(`${root}/scripts/run-soloist.sh`))
+  await writeFile(`${directory}/bin/pactl`, '#!/bin/sh\nexit "$PULSE_TEST_EXIT"\n', { mode: 0o755 })
+  await writeFile(`${directory}/bin/env`, `#!/usr/bin/env bash
+printf '%s\\n' "$@" >> "$SOLOIST_LAUNCH_TEST_OUTPUT"
+if [[ " $* " == *' setup-api-key '* ]]; then cat > "$SOLOIST_LAUNCH_TEST_OUTPUT.key"; fi
+`, { mode: 0o755 })
+  for (const [mode, exit, expected] of [['auto', '0', 'pulse'], ['auto', '1', 'alsa'], ['alsa', '0', 'alsa'], ['pulse', '0', 'pulse'], ['pulse', '1', 'error']]) {
+    const output = `${directory}/args-${mode}-${exit}`
+    const result = spawnSync('bash', [`${directory}/current/run-soloist.sh`], {
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${directory}/bin:${process.env.PATH}`, AL_AUDIO_BACKEND: mode,
+        PULSE_TEST_EXIT: exit, SOLOIST_API_KEY: 'fixture-key', SOLOIST_FIXED_VOLUME: 'true',
+        SOLOIST_LAUNCH_TEST_OUTPUT: output },
+    })
+    assert.doesNotMatch(result.stdout + result.stderr, /fixture-key/)
+    if (expected === 'error') {
+      assert.equal(result.status, 78)
+      continue
+    }
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal((await readFile(`${directory}/audio-backend`, 'utf8')).trim(), expected)
+    const args = await readFile(output, 'utf8')
+    if (expected === 'pulse') {
+      assert.match(args, /setup-api-key/)
+      assert.doesNotMatch(args, /fixture-key|--api-key|LD_PRELOAD=|APULSE_PLAYBACK_DEVICE=/)
+      assert.match(args, /audioloader.fixed-volume=true/)
+      assert.equal(await readFile(`${output}.key`, 'utf8'), 'fixture-key\n')
+    } else {
+      assert.match(args, /LD_PRELOAD=.*shim/)
+      assert.match(args, /APULSE_EXTERNAL_VOLUME=1/)
+    }
+  }
 })

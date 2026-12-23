@@ -1,6 +1,6 @@
 [Unit]
 Description=Audioloader Music Library
-After=network.target mpd.service
+After=network.target mpd.service pipewire-pulse.service wireplumber.service
 
 [Service]
 Type=simple

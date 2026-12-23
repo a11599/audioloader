@@ -1,6 +1,6 @@
 [Unit]
-Description=Spotify Soloist Connect (ALSA shim)
-After=network.target audioloader.service
+Description=Spotify Soloist Connect
+After=network.target audioloader.service pipewire-pulse.service wireplumber.service
 Wants=audioloader.service
 Wants=soloist-login-check.timer
 OnFailure=soloist-update.service
@@ -8,6 +8,7 @@ OnFailure=soloist-update.service
 [Service]
 Type=simple
 WorkingDirectory=%h/.local/share/audioloader/soloist
+EnvironmentFile=-%h/.local/share/audioloader/audioloader.env
 EnvironmentFile=%h/.local/share/audioloader/soloist/soloist.env
 ExecStart=%h/.local/share/audioloader/soloist/current/run-soloist.sh
 UMask=0077

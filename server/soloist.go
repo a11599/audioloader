@@ -100,7 +100,12 @@ func newSoloistClient(endpoint, yieldPath, pidPath, host, port string) *soloistC
 	}
 	outputs := &mpdAudioHandoff{host: host, port: port, path: filepath.Join(filepath.Dir(yieldPath), "mpd-outputs.json")}
 	s.stopLocal = outputs.suspend
-	s.restoreLocal = outputs.restore
+	s.restoreLocal = func() error {
+		if s.usesPulse() {
+			return nil // Do not reopen an old ALSA reservation behind PipeWire.
+		}
+		return outputs.restore()
+	}
 	s.waitRelease = s.waitALSARelease
 	return s
 }
@@ -323,9 +328,15 @@ func (s *soloistClient) arbitrate(ctx context.Context) {
 		s.actions.Lock()
 		s.mu.Lock()
 		available := s.connected && s.loggedIn && s.deviceActive
+		resetVolume := available && s.usesPulse() && s.fixedVolume() && s.volume != 100
 		claim := available && (!s.selected || s.audioReleased) && !s.yielded && !s.handoff && (s.status == "playing" || s.status == "buffering")
 		release := s.selected && !available
 		s.mu.Unlock()
+		if resetVolume {
+			if err := s.send(ctx, "set_volume", map[string]interface{}{"volume": 100}); err != nil {
+				log.Warn().Err(err).Msg("Could not restore fixed Spotify volume")
+			}
+		}
 		if claim {
 			if err := interruptStartupSound(ctx); err != nil {
 				log.Warn().Err(err).Msg("Could not finish startup sound before Spotify takeover")
@@ -374,6 +385,9 @@ func (s *soloistClient) allowAudio() error {
 }
 
 func (s *soloistClient) yieldAudio(ctx context.Context) error {
+	if s.usesPulse() {
+		return nil // The sound server owns ALSA; clients need no hardware handoff.
+	}
 	if err := os.MkdirAll(filepath.Dir(s.yieldPath), 0700); err != nil {
 		return err
 	}
@@ -712,6 +726,9 @@ func waitForMPDChange(r *http.Request, changed <-chan struct{}) error {
 // The shim holds ALSA across pause. Wait for its actual PCM owner to disappear
 // after touching APULSE_YIELD_PATH, with a bounded fallback when procfs is absent.
 func (s *soloistClient) waitALSARelease(ctx context.Context) error {
+	if s.usesPulse() {
+		return nil
+	}
 	pidBytes, _ := os.ReadFile(s.pidPath)
 	pid, err := strconv.Atoi(strings.TrimSpace(string(pidBytes)))
 	paths, _ := filepath.Glob("/proc/asound/card*/pcm*p/sub*/status")

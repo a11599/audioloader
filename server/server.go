@@ -499,7 +499,12 @@ func main() {
 	if err != nil {
 		log.Fatal().Err(err).Msg("Cannot listen for HTTP requests")
 	}
-	go startupCue.run()
+	go func() {
+		if err := configureAudioBackend(ctx); err != nil {
+			log.Warn().Err(err).Msg("Could not select preferred audio output")
+		}
+		startupCue.run()
+	}()
 	if err := http.Serve(listener, handler); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal().Err(err).Msg("HTTP server stopped")
 	}
@@ -2099,6 +2104,19 @@ func toggleOutputHandler(w http.ResponseWriter, r *http.Request) {
 		}
 
 		outputs, actionErr = mpdClient.ListOutputs()
+		if actionErr == nil {
+			host, port, targetErr := requestMPDServer(r)
+			if targetErr == nil && isLoopbackHost(host) && isLoopbackHost(mpdHost) && port == mpdPort {
+				var localOutputs []mpdAudioOutput
+				for _, output := range outputs {
+					localOutputs = append(localOutputs, mpdAudioOutput{Name: output["outputname"], Plugin: output["plugin"], Enabled: output["outputenabled"] == "1"})
+				}
+				server := (&mpdAudioHandoff{host: host, port: port}).server()
+				if err := rememberAudioOutputChoice(filepath.Join(clientDB, "audio-output-selection.json"), server, localOutputs); err != nil {
+					log.Warn().Err(err).Msg("Could not save explicit audio output choice")
+				}
+			}
+		}
 		return actionErr
 	})
 	if err != nil {
